@@ -137,7 +137,7 @@ def _choose_break(atoms: list[str], start: int, n: int,
     return best
 
 
-def wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont,
+def _wrap_legacy(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont,
          max_w: int) -> list[str]:
     """日本語は単語境界が無いので、幅と切れ目の自然さを見て折り返す。
 
@@ -419,3 +419,21 @@ def draw_chapter_bar_short(img: Image.Image,
             d.rounded_rectangle([sx0, y0, sx0 + fw, y1], radius=r,
                                 fill=(*GLASS_GOLD_BRIGHT, 245))
     img.alpha_composite(layer)
+
+
+def wrap(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont,
+         max_w: int) -> list[str]:
+    """日本語を文節の境目で折り返す（2026-12-27）。
+
+    以前は幅で決めた位置から助詞などへ戻す方式で、戻れる範囲に良い切れ目が
+    無いと「分か／れる」のように語の途中で割れていた。scripts/jp_wrap.py が
+    文節（budoux / janome / 文字種ルール）の境目でだけ折る。
+    """
+    from scripts.jp_wrap import wrap_phrases
+    if not text:
+        return [""] if text == "" else []
+
+    def width(s: str) -> float:
+        b = draw.textbbox((0, 0), s, font=font)
+        return b[2] - b[0]
+    return wrap_phrases(text, width, max_w)
