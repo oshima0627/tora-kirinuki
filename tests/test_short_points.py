@@ -21,15 +21,16 @@ def test_縦型と同じ大きさで返る():
     assert render_short_point("本部も店も利益を取る構造").size == SHORT_SIZE
 
 
-def test_上帯は不透明():
+def test_上帯の論点カードはフロストガラスで描画される():
     img = render_short_point("本部も店も利益を取る構造")
-    assert img.getpixel((30, 60))[3] == 255
+    px = img.getpixel((300, 260))
+    assert 180 <= px[3] < 255
 
 
 def test_上帯は黒ではなくカードの地色():
-    # 黒帯のままだと見出しと区別がつかない。長尺の論点カードと同じ地色にする
+    # 案B：暖色黒のフロストガラス地色（完全な無彩色黒ではない）
     img = render_short_point("本部も店も利益を取る構造")
-    assert img.getpixel((300, 60))[:3] != (0, 0, 0)
+    assert img.getpixel((300, 260))[:3] != (0, 0, 0)
 
 
 def test_映像の穴は透過のまま():

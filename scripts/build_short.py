@@ -146,20 +146,32 @@ def _report(recipe: dict, start: float, end: float, landed: dict,
             print(f"    {p['start']:6.2f}  {p['text']}")
 
 
-def video_filter(n_captions: int) -> str:
-    """映像を16:9のまま置き、下地と字幕を順に重ねるフィルタを組む。
+def video_filter(n_captions: int,
+                 hide_spans: list[tuple[float, float]] | None = None) -> tuple[str, int]:
+    """全面アンビエントぼかし背景＋中央16:9等倍映像＋フロストガラス下地を組む。
 
-    **横にトリミングしない。** 元動画は制作側が画面下いっぱいに要約テロップを
-    焼き込んでいる。中央61%に詰めていたので「マイナスな発言が多い」が
-    「ナスな発言が多」に化けて画面中央に残っていた（実測）。
+    **中央映像は横にトリミングしない。** 元動画の焼き込み要約テロップを左右で
+    切らないため16:9等倍（1080x608）を維持し、上下の黒帯は1/4解像度の高速
+    ガウシアンぼかし背景へ刷新する（案B：シネマティック・グラスモーフィズム型）。
     """
     w, h = SHORT_SIZE
     vy = int(h * SHORT_TOP)
     vh = h - vy - int(h * SHORT_BOTTOM)
-    parts = [f"[0:v]scale={w}:{vh}:force_original_aspect_ratio=decrease,"
-             f"pad={w}:{vh}:(ow-iw)/2:(oh-ih)/2:color=black,fps={FPS},"
-             f"pad={w}:{h}:0:{vy}:color=black[v0]"]
-    parts.append("[v0][1:v]overlay=0:0[v1]")          # 黒帯とフック
+    bw, bh = w // 4, h // 4
+    parts = [
+        f"[0:v]fps={FPS},split=2[bg_src][fg_src]",
+        (f"[bg_src]scale={bw}:{bh}:force_original_aspect_ratio=increase,"
+         f"crop={bw}:{bh},gblur=sigma=12,eq=brightness=-0.16:saturation=1.12,"
+         f"scale={w}:{h}:flags=bilinear[bg]"),
+        (f"[fg_src]scale={w}:{vh}:force_original_aspect_ratio=decrease,"
+         f"pad={w}:{vh}:(ow-iw)/2:(oh-ih)/2:color=black[fg]"),
+        f"[bg][fg]overlay=0:{vy}[v0]",
+    ]
+    if hide_spans:
+        cond = "+".join(f"between(t,{s:.3f},{e:.3f})" for s, e in hide_spans)
+        parts.append(f"[v0][1:v]overlay=0:0:enable='not({cond})'[v1]")
+    else:
+        parts.append("[v0][1:v]overlay=0:0[v1]")
     return ";".join(parts), vh
 
 
@@ -173,7 +185,9 @@ def filter_chain(plan: list[dict],
     字幕に隠されないが、順番を間違えたことに気づけない。番号がずれると
     ffmpeg は黙って別の画像を重ねるので、ここは文字列で検証している。
     """
-    chain, _ = video_filter(len(plan))
+    hide_spans = [(float(pt["at"]), float(pt["at"]) + float(pt["sec"]))
+                  for pt in points]
+    chain, _ = video_filter(len(plan), hide_spans=hide_spans or None)
     for i, p in enumerate(plan):
         chain += (f";[v{i + 1}][{i + 2}:v]overlay=0:0:"
                   f"enable='between(t,{p['start']:.3f},{p['end']:.3f})'[v{i + 2}]")

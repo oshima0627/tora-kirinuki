@@ -17,8 +17,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.cards import (CTA_STACK_TOP, overflowing, render_brief,  # noqa: E402
-                           render_cta, render_point, render_verdict)
+from scripts.cards import (CHAPTER_LABELS, CTA_STACK_TOP, overflowing,  # noqa: E402
+                           render_brief, render_chapter_bar, render_cta,
+                           render_point, render_verdict)
 from scripts.fetch_source import source_dir  # noqa: E402
 from scripts.recipe import (build_description, cta_enabled,  # noqa: E402
                             cta_end_text, cta_start_text, long_length_warnings,
@@ -91,6 +92,24 @@ def probe_duration(path: Path) -> float:
 
 def _run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, capture_output=True)
+
+
+
+def chapter_plan(recipe: dict, cards: Path,
+                 length: float) -> list[tuple[Path, float, float]]:
+    """極細チャプター進捗バー（4段階）の (PNG, 開始, 終了) を返す。"""
+    if length <= 0:
+        return []
+    n = len(CHAPTER_LABELS)
+    t1 = min(length * 0.25, max(CARD_SEC, brief_at(recipe) + CARD_SEC))
+    t3 = max(t1, length - max(CARD_SEC, length * 0.12))
+    t2 = (t1 + t3) / 2.0
+    bounds = [0.0, t1, t2, t3, length]
+    return [
+        (cards / f"chap_{i}.png", bounds[i], bounds[i + 1])
+        for i in range(n)
+        if bounds[i + 1] > bounds[i]
+    ]
 
 
 def overlay_plan(recipe: dict, cards: Path, length: float) -> list[tuple[Path, float, float]]:
@@ -262,15 +281,19 @@ def build(recipe_path: Path, dry_run: bool = False,
     render_verdict(recipe["cards"].get("verdict") or {}).save(cards / "verdict.png")
     for i, p in enumerate(points):
         render_point(p["text"]).save(cards / f"point_{i}.png")
+    for i in range(len(CHAPTER_LABELS)):
+        render_chapter_bar(i).save(cards / f"chap_{i}.png")
 
     plan = overlay_plan(recipe, cards, length)
-    # 問いかけは判定カード（末尾・全面）より前に積む。判定カードが最後に乗る
+    # 問いかけは判定カード（末尾）より前に積む。判定カードが最後に乗る
     ctas = cta_plan(recipe, length)
     for i, (text, s, e, top) in enumerate(ctas):
         render_cta(text, top).save(cards / f"cta_{i}.png")
         plan.insert(len(plan) - 1, (cards / f"cta_{i}.png", s, e))
         print(f"  問いかけ {s:6.1f}-{e:6.1f}s"
               f"{'（論点カードの下）' if top else ''}  {text}")
+    # 極細チャプター進捗バーは最背面に積む（論点・問いかけカードが上に重なる）
+    plan = chapter_plan(recipe, cards, length) + plan
     video = out / "video.mp4"
     # 尺は -t で明示する（-ss だけだと入力側の丸めで伸びる）
     # **-t は出力側に置く。** 入力の -i と次の -i のあいだに書くと、

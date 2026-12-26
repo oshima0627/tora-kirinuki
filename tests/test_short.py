@@ -68,13 +68,12 @@ def test_中央に映像用の穴が空いている():
     assert img.getpixel((540, 960))[3] == 0
 
 
-def test_上下は黒帯で不透明():
-    # 元動画の告知と字幕をここで覆い隠す
+def test_上下は半透明ビネットとフロストガラス():
+    # 案B：上下の黒帯を廃し、アンビエントぼかし映像が透ける半透明ビネット＋ガラス面にする
     img = render_short_frame(HEAD, QUOTE)
     for y in (60, 1860):
         px = img.getpixel((30, y))
-        assert px[3] == 255
-        assert px[:3] == (0, 0, 0)
+        assert 0 < px[3] < 255
 
 
 def test_1行の中で色を変えられる():

@@ -25,7 +25,7 @@ def test_論点カードの帯は画面上部にある():
     # 下に置くと必ずぶつかって両方読めなくなる（実ビルドで確認）
     img = render_point("原価が見えていないのに値付けはできない")
     w, h = img.size
-    assert img.getpixel((w // 2, 10))[3] == 255
+    assert img.getpixel((w // 2, 40))[3] >= 200
     assert img.getpixel((w // 2, h - 10))[3] == 0
 
 
@@ -33,15 +33,15 @@ def test_論点カードの帯は1行でも元動画の上部オーバーレイ�
     # 中途半端に覆うと相手の文字の下端だけが残って汚くなる（実ビルドで確認）
     img = render_point("短い一行")
     w, h = img.size
-    assert img.getpixel((w // 2, int(h * 0.16)))[3] == 255
+    assert img.getpixel((w // 2, int(h * 0.16)))[3] >= 200
 
 
-def test_論点カードの帯は不透明():
-    # 半透明だと下の文字が透けて重なり、両方読めなくなる
+def test_論点カードの帯は高視認フロストガラス():
+    # 案B：暗色フロストガラスで上品な透け感を保ちつつ元テロップの干渉を防ぐ
     img = render_point("原価が見えていないのに値付けはできない")
     w, h = img.size
-    band = [img.getpixel((w // 2, y))[3] for y in range(h)]
-    assert max(band) == 255
+    band = [img.getpixel((w // 2, y))[3] for y in range(int(h * 0.02), int(h * 0.16))]
+    assert 200 <= max(band) <= 250
 
 
 def test_判定カードは指定サイズで返る():
